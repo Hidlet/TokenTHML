@@ -2,130 +2,195 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>高级金属 Token 制作器</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>优雅 Token 制作器</title>
     <style>
+        :root {
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --bg-dark: #121218;
+            --bg-panel: #1a1a24;
+            --bg-input: #232333;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border-color: #2e2e42;
+        }
+
+        /* 基础与排版 */
         body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: #1e1e2f; /* 换成深色背景，更好观察光泽和阴影 */
+            font-family: 'Segoe UI', -apple-system, sans-serif;
+            background-color: var(--bg-dark);
             display: flex;
             flex-direction: column;
             align-items: center;
-            padding: 40px;
-            color: #fff;
+            padding: 40px 20px;
+            color: var(--text-main);
+            margin: 0;
+            min-height: 100vh;
+            box-sizing: border-box;
         }
-        h1 { margin-bottom: 20px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
-        .container {
+
+        h1 { margin: 0 0 30px 0; font-weight: 300; letter-spacing: 4px; font-size: 22px; color: #fff; text-align: center; }
+
+        .main-container {
             display: flex;
             gap: 40px;
-            background: #2a2a40;
-            padding: 30px;
+            background: var(--bg-panel);
+            padding: 40px;
+            border-radius: 24px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+            border: 1px solid rgba(255,255,255,0.05);
+            max-width: 900px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        /* 控制面板 */
+        .controls { display: flex; flex-direction: column; gap: 24px; flex: 1; min-width: 280px; }
+
+        .control-section {
+            background: rgba(255, 255, 255, 0.02);
+            padding: 24px;
             border-radius: 16px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            border: 1px solid var(--border-color);
+            display: flex; flex-direction: column; gap: 16px;
         }
-        .controls {
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-            width: 320px;
+
+        .section-title {
+            font-size: 13px; color: var(--text-main); letter-spacing: 1px;
+            font-weight: 600; display: flex; align-items: center; gap: 8px; margin-bottom: 4px;
         }
-        .control-group {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
+        .section-title::before {
+            content: ""; display: block; width: 4px; height: 14px;
+            background: var(--primary); border-radius: 2px;
         }
-        label { font-weight: bold; font-size: 13px; color: #b4b4cc; }
-        input[type="range"] { width: 100%; cursor: pointer; }
-        input[type="file"] { margin-top: 5px; color: #fff; }
+
+        .control-group { display: flex; flex-direction: column; gap: 8px; }
+        label { font-size: 13px; color: var(--text-muted); }
+        
+        /* 自定义文件上传按钮 */
+        input[type="file"] { display: none; }
+        .custom-file-upload {
+            display: flex; justify-content: center; align-items: center;
+            padding: 14px; background: var(--bg-input);
+            border: 1px dashed #4a4a6a; border-radius: 10px;
+            cursor: pointer; color: var(--text-main); font-size: 14px;
+            transition: all 0.2s;
+        }
+        .custom-file-upload:hover { border-color: var(--primary); color: var(--primary); }
+
+        input[type="range"] { width: 100%; cursor: pointer; accent-color: var(--primary); }
+        
         select {
-            padding: 8px;
-            border-radius: 6px;
-            border: 1px solid #555;
-            background: #1e1e2f;
-            color: white;
-            font-weight: bold;
-            cursor: pointer;
+            padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border-color);
+            background: var(--bg-input); color: white; font-size: 14px;
+            outline: none; cursor: pointer; transition: border 0.2s;
         }
+        select:focus { border-color: var(--primary); }
+
+        .checkbox-group {
+            display: flex; align-items: center; gap: 10px; font-size: 13px;
+            cursor: pointer; color: var(--text-muted); margin-top: 4px;
+        }
+        .checkbox-group input { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+
+        /* 渲染区 */
+        .render-area { display: flex; flex-direction: column; gap: 20px; align-items: center; justify-content: center; }
+
         .canvas-container {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            /* 棋盘格模拟透明背景，调整得更暗一些 */
+            position: relative; display: flex; align-items: center; justify-content: center;
             background-image: 
-                linear-gradient(45deg, #333 25%, transparent 25%), 
-                linear-gradient(135deg, #333 25%, transparent 25%),
-                linear-gradient(45deg, transparent 75%, #333 75%),
-                linear-gradient(135deg, transparent 75%, #333 75%);
-            background-size: 20px 20px;
-            background-position: 0 0, 10px 0, 10px -10px, 0px 10px;
-            background-color: #222;
-            border-radius: 8px;
-            padding: 20px;
-            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+                linear-gradient(45deg, #222230 25%, transparent 25%), 
+                linear-gradient(135deg, #222230 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #222230 75%),
+                linear-gradient(135deg, transparent 75%, #222230 75%);
+            background-size: 20px 20px; background-position: 0 0, 10px 0, 10px -10px, 0px 10px;
+            background-color: #1a1a24; border-radius: 16px; padding: 25px;
+            box-shadow: inset 0 0 30px rgba(0,0,0,0.8); border: 1px solid var(--border-color);
+            /* 阻止移动端的默认浏览器行为（如下拉刷新），保证画板操作顺畅 */
+            touch-action: none; 
         }
-        canvas {
-            background-color: transparent;
+
+        canvas { width: 256px; height: 256px; cursor: grab; }
+        canvas:active { cursor: grabbing; }
+
+        button.export-btn {
+            background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+            color: white; border: none; padding: 16px 24px; border-radius: 12px;
+            font-size: 15px; font-weight: 600; letter-spacing: 1px; cursor: pointer;
+            transition: all 0.2s; width: 100%; box-shadow: 0 8px 20px rgba(99, 102, 241, 0.25);
         }
-        button {
-            background: linear-gradient(135deg, #6366f1, #4338ca);
-            color: white;
-            border: none;
-            padding: 14px;
-            border-radius: 8px;
-            font-size: 16px;
-            cursor: pointer;
-            font-weight: bold;
-            transition: transform 0.1s, box-shadow 0.2s;
-            margin-top: 15px;
-            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+        button.export-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(99, 102, 241, 0.4); }
+
+        /* 移动端响应式优化 */
+        @media (max-width: 768px) {
+            body { padding: 20px 15px; }
+            .main-container { flex-direction: column; padding: 25px; gap: 30px; }
+            .controls { width: 100%; }
+            .canvas-container { padding: 15px; width: 100%; box-sizing: border-box; }
+            canvas { width: 100%; max-width: 256px; height: auto; }
         }
-        button:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6); }
-        button:active { transform: translateY(0); }
     </style>
 </head>
 <body>
 
-    <h1>✨ 高级金属 Token 生成器</h1>
+    <h1>TOKEN STUDIO</h1>
     
-    <div class="container">
+    <div class="main-container">
+        
+        <!-- 左侧控制面板 -->
         <div class="controls">
-            <div class="control-group">
-                <label>1. 上传头像图片</label>
-                <input type="file" id="upload" accept="image/*">
-            </div>
-            
-            <div class="control-group">
-                <label>缩放 (Zoom)</label>
-                <input type="range" id="scale" min="0.1" max="3" step="0.01" value="1">
-            </div>
-            
-            <div class="control-group">
-                <label>位移 (X / Y)</label>
-                <input type="range" id="offsetX" min="-200" max="200" value="0">
-                <input type="range" id="offsetY" min="-200" max="200" value="0">
-            </div>
-
-            <hr style="border: 0; border-top: 1px solid #445; width: 100%; margin: 5px 0;">
-
-            <div class="control-group">
-                <label>2. 边框材质 (金属光泽)</label>
-                <select id="metalType">
-                    <option value="gold">🏅 黄金材质 (Gold)</option>
-                    <option value="silver">🥈 白银材质 (Silver)</option>
-                    <option value="bronze">🥉 青铜材质 (Bronze)</option>
-                </select>
+            <div class="control-section">
+                <div class="section-title">图像设定</div>
+                <div class="control-group">
+                    <label class="custom-file-upload">
+                        <input type="file" id="upload" accept="image/*">
+                        📁 选择图片 (支持单指移动/双指缩放)
+                    </label>
+                </div>
+                <div class="control-group">
+                    <label>图像滤镜</label>
+                    <select id="imageFilter">
+                        <option value="none">正常 (Normal)</option>
+                        <option value="sepia(0.5) contrast(1.1) brightness(0.95)">📜 羊皮纸做旧 (Vintage)</option>
+                        <option value="grayscale(1) contrast(1.05) brightness(1.1)">🗞️ 柔和黑白 (Grayscale)</option>
+                        <option value="saturate(1.3) contrast(1.05)">🔮 色彩增强 (Vibrant)</option>
+                    </select>
+                </div>
+                <!-- 保留一个隐藏的 slider 供代码内部逻辑调用 -->
+                <input type="range" id="scale" min="0.1" max="4" step="0.01" value="1" style="display:none;">
             </div>
 
-            <div class="control-group">
-                <label>边框粗细</label>
-                <input type="range" id="borderWidth" min="2" max="20" value="8">
+            <div class="control-section">
+                <div class="section-title">边框材质</div>
+                <div class="control-group">
+                    <label>特效材质</label>
+                    <select id="metalType">
+                        <option value="gold">🏅 拉丝黄金 (Gold)</option>
+                        <option value="silver">🥈 纯净铂金 (Silver)</option>
+                        <option value="bronze">🥉 斑驳青铜 (Bronze)</option>
+                        <option value="neon-blue">⚡ 赛博霓虹 - 蓝 (Neon Blue)</option>
+                        <option value="neon-green">☣️ 邪能霓虹 - 绿 (Neon Green)</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label>边框粗细</label>
+                    <input type="range" id="borderWidth" min="2" max="15" value="6">
+                </div>
+                <label class="checkbox-group">
+                    <input type="checkbox" id="glassEffect" checked>
+                    ✨ 开启表面玻璃光泽
+                </label>
             </div>
-
-            <button id="downloadBtn">⬇️ 导出 Token (256x256)</button>
         </div>
 
-        <div class="canvas-container">
-            <canvas id="tokenCanvas" width="256" height="256"></canvas>
+        <!-- 右侧画布与输出 -->
+        <div class="render-area">
+            <div class="canvas-container">
+                <!-- 512x512 高清渲染 -->
+                <canvas id="tokenCanvas" width="512" height="512"></canvas>
+            </div>
+            <button class="export-btn" id="downloadBtn">保存透明 PNG</button>
         </div>
     </div>
 
@@ -134,135 +199,208 @@
         const ctx = canvas.getContext('2d');
         let uploadedImage = null;
 
-        // 获取 DOM 元素
         const uploadInput = document.getElementById('upload');
         const scaleSlider = document.getElementById('scale');
-        const offsetXSlider = document.getElementById('offsetX');
-        const offsetYSlider = document.getElementById('offsetY');
-        const metalTypeSelect = document.getElementById('metalType');
+        const imageFilter = document.getElementById('imageFilter');
+        const metalType = document.getElementById('metalType');
         const borderWidthSlider = document.getElementById('borderWidth');
+        const glassEffectCheckbox = document.getElementById('glassEffect');
         const downloadBtn = document.getElementById('downloadBtn');
 
-        // Token 参数
         const centerX = canvas.width / 2;
         const centerY = canvas.height / 2;
+        
+        // 【关键优化】：缩小阴影范围，将基础半径扩大到 236 (512的一半是256)。
+        // 这样 Token 边缘极其贴合画布边缘，视觉上会大上一整圈。
+        const baseRadius = 236; 
 
-        // 【关键修复】将半径设为 100（最大为128），给外围留出 28px 的空间，确保阴影绝不会被画布边缘切断
-        const baseRadius = 100; 
+        // 交互逻辑参数
+        let currentOffsetX = 0, currentOffsetY = 0;
+        let isDragging = false;
+        let lastX = 0, lastY = 0;
+        let initialPinchDist = null, initialScale = 1;
 
-        // 生成金属质感渐变色的函数
         function getMetallicGradient(type) {
-            // 对角线渐变，模拟光照
-            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-            
+            const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
             if (type === 'gold') {
-                gradient.addColorStop(0.0, '#E6C27A');
-                gradient.addColorStop(0.3, '#FFF3C7'); // 高光
-                gradient.addColorStop(0.5, '#D4AF37'); // 基础金
-                gradient.addColorStop(0.8, '#996515'); // 暗部
-                gradient.addColorStop(1.0, '#F3E5AB'); // 反光
+                grad.addColorStop(0, '#E6C27A'); grad.addColorStop(0.3, '#FFF3C7');
+                grad.addColorStop(0.5, '#D4AF37'); grad.addColorStop(0.8, '#996515'); grad.addColorStop(1, '#F3E5AB');
             } else if (type === 'silver') {
-                gradient.addColorStop(0.0, '#B0B5B9');
-                gradient.addColorStop(0.3, '#FFFFFF'); // 高光
-                gradient.addColorStop(0.5, '#9FA3A9'); // 基础银
-                gradient.addColorStop(0.8, '#5B6065'); // 暗部
-                gradient.addColorStop(1.0, '#E2E6EB'); // 反光
+                grad.addColorStop(0, '#C0C5C9'); grad.addColorStop(0.3, '#FFFFFF');
+                grad.addColorStop(0.5, '#AFA3A9'); grad.addColorStop(0.8, '#6B7075'); grad.addColorStop(1, '#F2F6FB');
             } else if (type === 'bronze') {
-                gradient.addColorStop(0.0, '#CB6D51');
-                gradient.addColorStop(0.3, '#FFC3A0'); // 高光
-                gradient.addColorStop(0.5, '#B87333'); // 基础铜
-                gradient.addColorStop(0.8, '#703511'); // 暗部
-                gradient.addColorStop(1.0, '#ECA38A'); // 反光
+                grad.addColorStop(0, '#CB6D51'); grad.addColorStop(0.3, '#FFC3A0');
+                grad.addColorStop(0.5, '#B87333'); grad.addColorStop(0.8, '#703511'); grad.addColorStop(1, '#ECA38A');
             }
-            return gradient;
+            return grad;
         }
 
-        // 核心渲染函数
         function draw() {
-            // 清空画布 (保留透明背景)
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            const bWidth = parseFloat(borderWidthSlider.value);
             
-            // 计算裁剪图片的内部半径（稍微多裁 1 像素防止边缘出现缝隙）
-            const innerRadius = baseRadius - (bWidth / 2) + 1; 
-
-            // ================= 1. 绘制内部头像 =================
+            // 因为在512px画布中，所以粗细乘2
+            const bWidth = parseFloat(borderWidthSlider.value) * 2;
+            const innerRadius = baseRadius - bWidth / 2;
+            
+            // ========== 1. 图片与滤镜层 ==========
             ctx.save();
             ctx.beginPath();
             ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2);
-            ctx.clip(); // 建立圆形剪裁区域
+            ctx.clip(); 
 
             if (uploadedImage) {
+                ctx.filter = imageFilter.value !== 'none' ? imageFilter.value : 'none';
+                
                 const scale = parseFloat(scaleSlider.value);
-                const dx = parseFloat(offsetXSlider.value);
-                const dy = parseFloat(offsetYSlider.value);
-
                 const imgW = uploadedImage.width * scale;
                 const imgH = uploadedImage.height * scale;
+                
+                ctx.drawImage(uploadedImage, centerX - imgW / 2 + currentOffsetX, centerY - imgH / 2 + currentOffsetY, imgW, imgH);
+                ctx.filter = 'none';
 
-                ctx.drawImage(
-                    uploadedImage, 
-                    centerX - imgW / 2 + dx, 
-                    centerY - imgH / 2 + dy, 
-                    imgW, 
-                    imgH
-                );
+                if (glassEffectCheckbox.checked && !metalType.value.includes('neon')) {
+                    const glassGrad = ctx.createLinearGradient(centerX - innerRadius, centerY - innerRadius, centerX + innerRadius, centerY + innerRadius);
+                    glassGrad.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
+                    glassGrad.addColorStop(0.4, 'rgba(255, 255, 255, 0.05)');
+                    glassGrad.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+                    glassGrad.addColorStop(1, 'rgba(0, 0, 0, 0.25)');
+                    ctx.fillStyle = glassGrad;
+                    ctx.fill();
+                }
             } else {
-                ctx.fillStyle = "#333344";
+                ctx.fillStyle = "#2a2a3b";
                 ctx.fill();
             }
-            ctx.restore(); // 结束裁剪
+            ctx.restore(); 
 
-            // ================= 2. 绘制金属外框和阴影 =================
+            // ========== 2. 边框材质层 ==========
             ctx.save();
             ctx.beginPath();
             ctx.arc(centerX, centerY, baseRadius, 0, Math.PI * 2);
-            
-            // 设置粗细
             ctx.lineWidth = bWidth;
             
-            // 设置阴影（这层阴影会落在外围画布和内部图片上，显得更立体）
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
-            ctx.shadowBlur = 15; // 柔和的阴影
-            ctx.shadowOffsetX = 3;
-            ctx.shadowOffsetY = 5;
+            // 【关键优化】：阴影缩小、收敛，不占用太多画布资源
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+            ctx.shadowBlur = 8;
+            ctx.shadowOffsetX = 2;
+            ctx.shadowOffsetY = 4;
 
-            // 获取并应用金属渐变
-            ctx.strokeStyle = getMetallicGradient(metalTypeSelect.value);
-            ctx.stroke();
+            if (metalType.value.includes('neon')) {
+                const color = metalType.value === 'neon-blue' ? '#00f3ff' : '#39ff14';
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 20;
+                ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+                ctx.strokeStyle = '#ffffff'; ctx.stroke(); 
+                ctx.strokeStyle = color; ctx.lineWidth = bWidth * 0.6;
+            } else {
+                ctx.strokeStyle = getMetallicGradient(metalType.value);
+            }
             
-            ctx.restore(); // 清除阴影设置，防止影响后续的高光绘制
-
-            // ================= 3. 绘制 3D 倒角立体效果 (细节增强) =================
-            // 内边缘高光线 (细细的白边)
-            ctx.beginPath();
-            ctx.arc(centerX, centerY, baseRadius - bWidth / 2, 0, Math.PI * 2);
-            ctx.lineWidth = 1;
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
             ctx.stroke();
+            ctx.restore(); 
 
-            // 外边缘暗角线 (细细的黑边)
-            ctx.beginPath();
-            ctx.arc(centerX, centerY, baseRadius + bWidth / 2, 0, Math.PI * 2);
-            ctx.lineWidth = 1;
-            ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
-            ctx.stroke();
+            // 绘制金属倒角
+            if (!metalType.value.includes('neon')) {
+                ctx.save();
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(centerX, centerY, baseRadius - bWidth / 2, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)'; ctx.stroke();
+                
+                ctx.beginPath(); ctx.arc(centerX, centerY, baseRadius + bWidth / 2, 0, Math.PI * 2);
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)'; ctx.stroke();
+                ctx.restore();
+            }
         }
 
-        // 监听图片上传
+        // ====== 移动端与 PC 端全兼容交互 ======
+
+        // 计算两指距离（用于双指缩放）
+        function getDistance(touches) {
+            const dx = touches[0].clientX - touches[1].clientX;
+            const dy = touches[0].clientY - touches[1].clientY;
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+
+        // 统一处理移动逻辑
+        function handleMove(deltaX, deltaY) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            currentOffsetX += deltaX * scaleX;
+            currentOffsetY += deltaY * scaleY;
+            draw();
+        }
+
+        // Touch 事件 (移动端)
+        canvas.addEventListener('touchstart', (e) => {
+            if (!uploadedImage) return;
+            e.preventDefault(); // 防止拖拽画布时页面滚动
+            if (e.touches.length === 2) {
+                initialPinchDist = getDistance(e.touches);
+                initialScale = parseFloat(scaleSlider.value);
+            } else if (e.touches.length === 1) {
+                isDragging = true;
+                lastX = e.touches[0].clientX;
+                lastY = e.touches[0].clientY;
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!uploadedImage) return;
+            e.preventDefault();
+            if (e.touches.length === 2 && initialPinchDist) {
+                const currentDist = getDistance(e.touches);
+                const scaleDelta = currentDist / initialPinchDist;
+                scaleSlider.value = Math.max(0.1, Math.min(4, initialScale * scaleDelta));
+                draw();
+            } else if (e.touches.length === 1 && isDragging) {
+                handleMove(e.touches[0].clientX - lastX, e.touches[0].clientY - lastY);
+                lastX = e.touches[0].clientX;
+                lastY = e.touches[0].clientY;
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (e.touches.length < 2) initialPinchDist = null;
+            if (e.touches.length === 0) isDragging = false;
+        });
+
+        // Mouse 事件 (PC 端)
+        canvas.addEventListener('mousedown', (e) => {
+            if (!uploadedImage) return;
+            isDragging = true;
+            lastX = e.clientX;
+            lastY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!isDragging || !uploadedImage) return;
+            handleMove(e.clientX - lastX, e.clientY - lastY);
+            lastX = e.clientX;
+            lastY = e.clientY;
+        });
+
+        window.addEventListener('mouseup', () => { isDragging = false; });
+        
+        canvas.addEventListener('wheel', (e) => {
+            if (!uploadedImage) return;
+            e.preventDefault(); 
+            let scale = parseFloat(scaleSlider.value);
+            scale += e.deltaY < 0 ? 0.05 : -0.05; 
+            scaleSlider.value = Math.max(0.1, Math.min(4, scale));
+            draw();
+        }, { passive: false });
+
+        // ====== 初始化与控件监听 ======
         uploadInput.addEventListener('change', function(e) {
             const file = e.target.files[0];
             if (!file) return;
-
             const reader = new FileReader();
             reader.onload = function(event) {
                 uploadedImage = new Image();
                 uploadedImage.onload = function() {
-                    // 图片加载后，自动计算一个合适的默认缩放比例
                     scaleSlider.value = (baseRadius * 2) / Math.min(uploadedImage.width, uploadedImage.height);
-                    offsetXSlider.value = 0;
-                    offsetYSlider.value = 0;
+                    currentOffsetX = 0; currentOffsetY = 0;
                     draw();
                 };
                 uploadedImage.src = event.target.result;
@@ -270,22 +408,19 @@
             reader.readAsDataURL(file);
         });
 
-        // 监听所有的输入变化，实时重绘
-        scaleSlider.addEventListener('input', draw);
-        offsetXSlider.addEventListener('input', draw);
-        offsetYSlider.addEventListener('input', draw);
-        metalTypeSelect.addEventListener('change', draw);
-        borderWidthSlider.addEventListener('input', draw);
+        const inputs = [imageFilter, metalType, borderWidthSlider, glassEffectCheckbox];
+        inputs.forEach(input => {
+            input.addEventListener('input', draw);
+            input.addEventListener('change', draw);
+        });
 
-        // 下载功能
         downloadBtn.addEventListener('click', function() {
             const link = document.createElement('a');
-            link.download = 'metal-token.png'; 
-            link.href = canvas.toDataURL('image/png'); // 导出含透明通道的 PNG
+            link.download = `Token-${Date.now()}.png`; 
+            link.href = canvas.toDataURL('image/png', 1.0); 
             link.click();
         });
 
-        // 初始化绘制
         draw();
     </script>
 </body>
