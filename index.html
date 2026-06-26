@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高级金属 Token 制作器</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #1e1e2f; /* 换成深色背景，更好观察光泽和阴影 */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 40px;
+            color: #fff;
+        }
+        h1 { margin-bottom: 20px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        .container {
+            display: flex;
+            gap: 40px;
+            background: #2a2a40;
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 320px;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        label { font-weight: bold; font-size: 13px; color: #b4b4cc; }
+        input[type="range"] { width: 100%; cursor: pointer; }
+        input[type="file"] { margin-top: 5px; color: #fff; }
+        select {
+            padding: 8px;
+            border-radius: 6px;
+            border: 1px solid #555;
+            background: #1e1e2f;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .canvas-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            /* 棋盘格模拟透明背景，调整得更暗一些 */
+            background-image: 
+                linear-gradient(45deg, #333 25%, transparent 25%), 
+                linear-gradient(135deg, #333 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #333 75%),
+                linear-gradient(135deg, transparent 75%, #333 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 10px 0, 10px -10px, 0px 10px;
+            background-color: #222;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+        canvas {
+            background-color: transparent;
+        }
+        button {
+            background: linear-gradient(135deg, #6366f1, #4338ca);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.1s, box-shadow 0.2s;
+            margin-top: 15px;
+            box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
+        }
+        button:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(99, 102, 241, 0.6); }
+        button:active { transform: translateY(0); }
+    </style>
+</head>
+<body>
+
+    <h1>✨ 高级金属 Token 生成器</h1>
+    
+    <div class="container">
+        <div class="controls">
+            <div class="control-group">
+                <label>1. 上传头像图片</label>
+                <input type="file" id="upload" accept="image/*">
+            </div>
+            
+            <div class="control-group">
+                <label>缩放 (Zoom)</label>
+                <input type="range" id="scale" min="0.1" max="3" step="0.01" value="1">
+            </div>
+            
+            <div class="control-group">
+                <label>位移 (X / Y)</label>
+                <input type="range" id="offsetX" min="-200" max="200" value="0">
+                <input type="range" id="offsetY" min="-200" max="200" value="0">
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid #445; width: 100%; margin: 5px 0;">
+
+            <div class="control-group">
+                <label>2. 边框材质 (金属光泽)</label>
+                <select id="metalType">
+                    <option value="gold">🏅 黄金材质 (Gold)</option>
+                    <option value="silver">🥈 白银材质 (Silver)</option>
+                    <option value="bronze">🥉 青铜材质 (Bronze)</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label>边框粗细</label>
+                <input type="range" id="borderWidth" min="2" max="20" value="8">
+            </div>
+
+            <button id="downloadBtn">⬇️ 导出 Token (256x256)</button>
+        </div>
+
+        <div class="canvas-container">
+            <canvas id="tokenCanvas" width="256" height="256"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('tokenCanvas');
+        const ctx = canvas.getContext('2d');
+        let uploadedImage = null;
+
+        // 获取 DOM 元素
+        const uploadInput = document.getElementById('upload');
+        const scaleSlider = document.getElementById('scale');
+        const offsetXSlider = document.getElementById('offsetX');
+        const offsetYSlider = document.getElementById('offsetY');
+        const metalTypeSelect = document.getElementById('metalType');
+        const borderWidthSlider = document.getElementById('borderWidth');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        // Token 参数
+        const centerX = canvas.width / 2;
+        const centerY = canvas.height / 2;
+
+        // 【关键修复】将半径设为 100（最大为128），给外围留出 28px 的空间，确保阴影绝不会被画布边缘切断
+        const baseRadius = 100; 
+
+        // 生成金属质感渐变色的函数
+        function getMetallicGradient(type) {
+            // 对角线渐变，模拟光照
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            
+            if (type === 'gold') {
+                gradient.addColorStop(0.0, '#E6C27A');
+                gradient.addColorStop(0.3, '#FFF3C7'); // 高光
+                gradient.addColorStop(0.5, '#D4AF37'); // 基础金
+                gradient.addColorStop(0.8, '#996515'); // 暗部
+                gradient.addColorStop(1.0, '#F3E5AB'); // 反光
+            } else if (type === 'silver') {
+                gradient.addColorStop(0.0, '#B0B5B9');
+                gradient.addColorStop(0.3, '#FFFFFF'); // 高光
+                gradient.addColorStop(0.5, '#9FA3A9'); // 基础银
+                gradient.addColorStop(0.8, '#5B6065'); // 暗部
+                gradient.addColorStop(1.0, '#E2E6EB'); // 反光
+            } else if (type === 'bronze') {
+                gradient.addColorStop(0.0, '#CB6D51');
+                gradient.addColorStop(0.3, '#FFC3A0'); // 高光
+                gradient.addColorStop(0.5, '#B87333'); // 基础铜
+                gradient.addColorStop(0.8, '#703511'); // 暗部
+                gradient.addColorStop(1.0, '#ECA38A'); // 反光
+            }
+            return gradient;
+        }
+
+        // 核心渲染函数
+        function draw() {
+            // 清空画布 (保留透明背景)
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            const bWidth = parseFloat(borderWidthSlider.value);
+            
+            // 计算裁剪图片的内部半径（稍微多裁 1 像素防止边缘出现缝隙）
+            const innerRadius = baseRadius - (bWidth / 2) + 1; 
+
+            // ================= 1. 绘制内部头像 =================
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, innerRadius, 0, Math.PI * 2);
+            ctx.clip(); // 建立圆形剪裁区域
+
+            if (uploadedImage) {
+                const scale = parseFloat(scaleSlider.value);
+                const dx = parseFloat(offsetXSlider.value);
+                const dy = parseFloat(offsetYSlider.value);
+
+                const imgW = uploadedImage.width * scale;
+                const imgH = uploadedImage.height * scale;
+
+                ctx.drawImage(
+                    uploadedImage, 
+                    centerX - imgW / 2 + dx, 
+                    centerY - imgH / 2 + dy, 
+                    imgW, 
+                    imgH
+                );
+            } else {
+                ctx.fillStyle = "#333344";
+                ctx.fill();
+            }
+            ctx.restore(); // 结束裁剪
+
+            // ================= 2. 绘制金属外框和阴影 =================
+            ctx.save();
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, baseRadius, 0, Math.PI * 2);
+            
+            // 设置粗细
+            ctx.lineWidth = bWidth;
+            
+            // 设置阴影（这层阴影会落在外围画布和内部图片上，显得更立体）
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.7)';
+            ctx.shadowBlur = 15; // 柔和的阴影
+            ctx.shadowOffsetX = 3;
+            ctx.shadowOffsetY = 5;
+
+            // 获取并应用金属渐变
+            ctx.strokeStyle = getMetallicGradient(metalTypeSelect.value);
+            ctx.stroke();
+            
+            ctx.restore(); // 清除阴影设置，防止影响后续的高光绘制
+
+            // ================= 3. 绘制 3D 倒角立体效果 (细节增强) =================
+            // 内边缘高光线 (细细的白边)
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, baseRadius - bWidth / 2, 0, Math.PI * 2);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            ctx.stroke();
+
+            // 外边缘暗角线 (细细的黑边)
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, baseRadius + bWidth / 2, 0, Math.PI * 2);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.stroke();
+        }
+
+        // 监听图片上传
+        uploadInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                uploadedImage = new Image();
+                uploadedImage.onload = function() {
+                    // 图片加载后，自动计算一个合适的默认缩放比例
+                    scaleSlider.value = (baseRadius * 2) / Math.min(uploadedImage.width, uploadedImage.height);
+                    offsetXSlider.value = 0;
+                    offsetYSlider.value = 0;
+                    draw();
+                };
+                uploadedImage.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // 监听所有的输入变化，实时重绘
+        scaleSlider.addEventListener('input', draw);
+        offsetXSlider.addEventListener('input', draw);
+        offsetYSlider.addEventListener('input', draw);
+        metalTypeSelect.addEventListener('change', draw);
+        borderWidthSlider.addEventListener('input', draw);
+
+        // 下载功能
+        downloadBtn.addEventListener('click', function() {
+            const link = document.createElement('a');
+            link.download = 'metal-token.png'; 
+            link.href = canvas.toDataURL('image/png'); // 导出含透明通道的 PNG
+            link.click();
+        });
+
+        // 初始化绘制
+        draw();
+    </script>
+</body>
+</html>
