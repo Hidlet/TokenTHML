@@ -107,7 +107,7 @@
             background-size: 20px 20px; background-position: 0 0, 10px 0, 10px -10px, 0px 10px;
             background-color: #1a1a24; border-radius: 16px; padding: 25px;
             box-shadow: inset 0 0 30px rgba(0,0,0,0.8); border: 1px solid var(--border-color);
-            /* 阻止移动端的默认浏览器行为（如下拉刷新），保证画板操作顺畅 */
+            /* 阻止移动端的默认浏览器行为，保证画板手势顺畅 */
             touch-action: none; 
         }
 
@@ -137,15 +137,13 @@
     <h1>TOKEN STUDIO</h1>
     
     <div class="main-container">
-        
-        <!-- 左侧控制面板 -->
         <div class="controls">
             <div class="control-section">
                 <div class="section-title">图像设定</div>
                 <div class="control-group">
                     <label class="custom-file-upload">
                         <input type="file" id="upload" accept="image/*">
-                        📁 选择图片 (支持单指移动/双指缩放)
+                        📁 选择图片 (支持单指移动 / 双指缩放)
                     </label>
                 </div>
                 <div class="control-group">
@@ -157,7 +155,6 @@
                         <option value="saturate(1.3) contrast(1.05)">🔮 色彩增强 (Vibrant)</option>
                     </select>
                 </div>
-                <!-- 保留一个隐藏的 slider 供代码内部逻辑调用 -->
                 <input type="range" id="scale" min="0.1" max="4" step="0.01" value="1" style="display:none;">
             </div>
 
@@ -175,7 +172,7 @@
                 </div>
                 <div class="control-group">
                     <label>边框粗细</label>
-                    <input type="range" id="borderWidth" min="2" max="15" value="6">
+                    <input type="range" id="borderWidth" min="2" max="14" value="6">
                 </div>
                 <label class="checkbox-group">
                     <input type="checkbox" id="glassEffect" checked>
@@ -184,10 +181,8 @@
             </div>
         </div>
 
-        <!-- 右侧画布与输出 -->
         <div class="render-area">
             <div class="canvas-container">
-                <!-- 512x512 高清渲染 -->
                 <canvas id="tokenCanvas" width="512" height="512"></canvas>
             </div>
             <button class="export-btn" id="downloadBtn">保存透明 PNG</button>
@@ -210,9 +205,10 @@
         const centerX = canvas.width / 2;
         const centerY = canvas.height / 2;
         
-        // 【关键优化】：缩小阴影范围，将基础半径扩大到 236 (512的一半是256)。
-        // 这样 Token 边缘极其贴合画布边缘，视觉上会大上一整圈。
-        const baseRadius = 236; 
+        // 【防切断黄金尺寸】：画布宽256。
+        // 最大边框 14px -> bWidth=28 -> 占 14px。最大光晕 25px。
+        // 216 + 14 + 25 = 255 < 256。完美贴合画布边缘且绝不切断！
+        const baseRadius = 216; 
 
         // 交互逻辑参数
         let currentOffsetX = 0, currentOffsetY = 0;
@@ -238,7 +234,7 @@
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             
-            // 因为在512px画布中，所以粗细乘2
+            // 因为在512px画布中，所有描边粗细乘2以保证高清
             const bWidth = parseFloat(borderWidthSlider.value) * 2;
             const innerRadius = baseRadius - bWidth / 2;
             
@@ -277,29 +273,41 @@
             ctx.save();
             ctx.beginPath();
             ctx.arc(centerX, centerY, baseRadius, 0, Math.PI * 2);
-            ctx.lineWidth = bWidth;
             
-            // 【关键优化】：阴影缩小、收敛，不占用太多画布资源
-            ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
-            ctx.shadowBlur = 8;
-            ctx.shadowOffsetX = 2;
-            ctx.shadowOffsetY = 4;
-
             if (metalType.value.includes('neon')) {
+                // 【重构霓虹灯】：多层渲染，发光更自然
                 const color = metalType.value === 'neon-blue' ? '#00f3ff' : '#39ff14';
+                
+                // 外层彩色泛光 (环境光晕)
+                ctx.lineWidth = bWidth;
+                ctx.strokeStyle = color;
                 ctx.shadowColor = color;
-                ctx.shadowBlur = 20;
-                ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
-                ctx.strokeStyle = '#ffffff'; ctx.stroke(); 
-                ctx.strokeStyle = color; ctx.lineWidth = bWidth * 0.6;
+                ctx.shadowBlur = 25; // 扩散不受限
+                ctx.shadowOffsetX = 0; 
+                ctx.shadowOffsetY = 0;
+                ctx.stroke(); 
+                
+                // 内层纯白高光 (模拟通电灯管核心)
+                ctx.beginPath();
+                ctx.arc(centerX, centerY, baseRadius, 0, Math.PI * 2);
+                ctx.lineWidth = bWidth * 0.4; // 核心光比较细
+                ctx.strokeStyle = '#ffffff';
+                ctx.shadowBlur = 10; 
+                ctx.stroke();
+                
             } else {
+                // 金属材质
+                ctx.lineWidth = bWidth;
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetX = 2;
+                ctx.shadowOffsetY = 4;
                 ctx.strokeStyle = getMetallicGradient(metalType.value);
+                ctx.stroke();
             }
-            
-            ctx.stroke();
             ctx.restore(); 
 
-            // 绘制金属倒角
+            // 绘制金属专属 3D 倒角 (霓虹灯不需要)
             if (!metalType.value.includes('neon')) {
                 ctx.save();
                 ctx.lineWidth = 2;
@@ -312,16 +320,14 @@
             }
         }
 
-        // ====== 移动端与 PC 端全兼容交互 ======
+        // ====== 移动端与 PC 端手势交互 ======
 
-        // 计算两指距离（用于双指缩放）
         function getDistance(touches) {
             const dx = touches[0].clientX - touches[1].clientX;
             const dy = touches[0].clientY - touches[1].clientY;
             return Math.sqrt(dx * dx + dy * dy);
         }
 
-        // 统一处理移动逻辑
         function handleMove(deltaX, deltaY) {
             const rect = canvas.getBoundingClientRect();
             const scaleX = canvas.width / rect.width;
@@ -331,10 +337,10 @@
             draw();
         }
 
-        // Touch 事件 (移动端)
+        // Touch 事件
         canvas.addEventListener('touchstart', (e) => {
             if (!uploadedImage) return;
-            e.preventDefault(); // 防止拖拽画布时页面滚动
+            e.preventDefault(); 
             if (e.touches.length === 2) {
                 initialPinchDist = getDistance(e.touches);
                 initialScale = parseFloat(scaleSlider.value);
@@ -365,7 +371,7 @@
             if (e.touches.length === 0) isDragging = false;
         });
 
-        // Mouse 事件 (PC 端)
+        // Mouse 事件
         canvas.addEventListener('mousedown', (e) => {
             if (!uploadedImage) return;
             isDragging = true;
@@ -391,7 +397,7 @@
             draw();
         }, { passive: false });
 
-        // ====== 初始化与控件监听 ======
+        // ====== 初始化与控制监听 ======
         uploadInput.addEventListener('change', function(e) {
             const file = e.target.files[0];
             if (!file) return;
